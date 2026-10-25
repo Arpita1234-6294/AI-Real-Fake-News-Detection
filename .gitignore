@@ -1,0 +1,19 @@
+# Python virtual environment
+venv/
+.venv/
+**/venv/
+**/.venv/
+
+# Python cache files
+__pycache__/
+*.pyc
+
+# Node.js dependencies
+node_modules/
+
+# Environment variables and secrets
+.env
+
+# IDE files
+.vscode/
+.idea/
