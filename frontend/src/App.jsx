@@ -1,45 +1,86 @@
-import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom';
-import Dashboard from './pages/Dashboard.jsx';
-import AnalysisHistory from './pages/AnalysisHistory.jsx';
-import NewsAnalyzer from './pages/NewsAnalyzer.jsx';
-import './index.css';
 
-function Navbar() {
-  const linkClass = ({ isActive }) =>
-    `px-4 py-2 rounded-lg text-sm font-medium transition-colors ${isActive
-      ? 'bg-indigo-600 text-white'
-      : 'text-gray-400 hover:text-white hover:bg-gray-800'
-    }`;
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
-  return (
-    <nav className="bg-gray-900 border-b border-gray-800 sticky top-0 z-50">
-      <div className="max-w-6xl mx-auto px-4 sm:px-8 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <span className="text-indigo-400 font-bold text-lg tracking-tight">
-          FakeNews<span className="text-white">Detector</span>
-        </span>
-        <div className="flex flex-wrap gap-2">
-          <NavLink to="/" end className={linkClass}>Dashboard</NavLink>
-          <NavLink to="/analyze" className={linkClass}>Analyze</NavLink>
-          <NavLink to="/history" className={linkClass}>History</NavLink>
-        </div>
-      </div>
-    </nav>
-  );
+import Navbar from "./components/Navbar";
+import Home from "./pages/Home";
+import Register from "./pages/Register";
+import Login from "./pages/Login";
+import NewsAnalyzer from "./pages/NewsAnalyzer";
+import AnalysisHistory from "./pages/AnalysisHistory";
+
+import "./App.css";
+
+function ProtectedRoute({ children }) {
+  const token = localStorage.getItem("token");
+
+  return token ? children : <Navigate to="/login" replace />;
 }
 
-export default function App() {
+function PublicRoute({ children }) {
+  const token = localStorage.getItem("token");
+
+  return token ? <Navigate to="/analyzer" replace /> : children;
+}
+
+function App() {
   return (
     <BrowserRouter>
-      <div className="min-h-screen bg-gray-950 text-white">
-        <Navbar />
-        <main>
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/analyze" element={<NewsAnalyzer />} />
-            <Route path="/history" element={<AnalysisHistory />} />
-          </Routes>
-        </main>
-      </div>
+      <Navbar />
+
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <PublicRoute>
+              <Home />
+            </PublicRoute>
+          }
+        />
+
+        <Route
+          path="/register"
+          element={
+            <PublicRoute>
+              <Register />
+            </PublicRoute>
+          }
+        />
+
+        <Route
+          path="/login"
+          element={
+            <PublicRoute>
+              <Login />
+            </PublicRoute>
+          }
+        />
+
+        <Route
+          path="/analyzer"
+          element={
+            <ProtectedRoute>
+              <NewsAnalyzer />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/history"
+          element={
+            <ProtectedRoute>
+              <AnalysisHistory />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+
+      <footer>
+        <p>© 2026 NewsVerify AI. All rights reserved.</p>
+      </footer>
     </BrowserRouter>
   );
 }
+
+export default App;
