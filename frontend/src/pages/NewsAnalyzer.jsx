@@ -1,132 +1,209 @@
-import { useState } from 'react';
-import axios from 'axios';
 
-export default function NewsAnalyzer() {
-  const [newsText, setNewsText] = useState('');
+import { useState } from "react";
+import axios from "axios";
+
+function NewsAnalyzer() {
+  const [news, setNews] = useState("");
+  const [message, setMessage] = useState("");
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
 
-  const handleAnalyze = async () => {
-    if (!newsText.trim()) {
-      setError('Please enter some news text to analyze.');
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    if (!news.trim()) {
+      setMessage("Please enter news to analyze.");
       return;
     }
 
-    setError('');
-    setResult(null);
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      setMessage("Please login before analyzing news.");
+      return;
+    }
+
     setLoading(true);
+    setMessage("");
+    setResult(null);
 
     try {
-      const token = localStorage.getItem('token');
-      const res = await axios.post(
-        '/api/ml/analyze',
-        { newsText },
-        { headers: { Authorization: `Bearer ${token}` } }
+      const response = await axios.post(
+        "/api/ml/analyze",
+        { newsText: news.trim() },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
       );
-      setResult(res.data);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Analysis failed. Please try again.');
+
+      setResult(response.data);
+      setMessage("News analyzed successfully!");
+
+    } catch (error) {
+      setMessage(
+        error.response?.data?.message ||
+        "Failed to analyze news. Please try again."
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-      handleAnalyze();
-    }
+  const clearNews = () => {
+    setNews("");
+    setMessage("");
+    setResult(null);
   };
 
+  const prediction = String(result?.prediction || "");
+  const predictionClass = prediction.toLowerCase();
+
   return (
-    <div className="min-h-screen bg-gray-950 text-white px-4 py-10 sm:px-8 lg:px-20">
-      <h1 className="text-3xl sm:text-4xl font-bold mb-2 text-indigo-400">News Analyzer</h1>
-      <p className="text-gray-400 text-sm sm:text-base mb-8">
-        Paste a news article or headline to detect whether it is real or fake.
-      </p>
+    <main className="analyzer-container">
+      <div className="analyzer-wrapper">
 
-      <div className="bg-gray-800 rounded-2xl p-6 shadow-lg max-w-3xl w-full">
-        <label className="block text-sm font-medium text-gray-300 mb-2">
-          News Text
-          <span className="ml-2 text-gray-500 font-normal text-xs">(Ctrl + Enter to analyze)</span>
-        </label>
-        <textarea
-          rows={8}
-          value={newsText}
-          onChange={(e) => setNewsText(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder="Paste your news article or headline here..."
-          className="w-full bg-gray-900 text-gray-100 placeholder-gray-600 border border-gray-700 focus:border-indigo-500 focus:outline-none rounded-xl p-4 text-sm resize-none transition-colors duration-200"
-        />
+        <div className="analyzer-header">
+          <span className="analyzer-label">
+            ✦ AI-POWERED VERIFICATION
+          </span>
 
-        {error && <p className="text-red-400 text-sm mt-3">{error}</p>}
+          <h1>Analyze News with AI</h1>
 
-        <button
-          onClick={handleAnalyze}
-          disabled={loading}
-          className="mt-4 w-full sm:w-auto bg-indigo-600 hover:bg-indigo-500 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 text-white font-semibold px-8 py-3 rounded-xl"
+          <p>
+            Verify news headlines and articles using
+            artificial intelligence and machine learning.
+          </p>
+        </div>
+
+        <form
+          className="analyzer-form"
+          onSubmit={handleSubmit}
         >
-          {loading ? (
-            <span className="flex items-center gap-2">
-              <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
-              </svg>
-              Analyzing...
+          <div className="analyzer-form-header">
+            <div>
+              <h2>News Content</h2>
+              <p>
+                Enter a headline or paste a complete article.
+              </p>
+            </div>
+
+            <span className="analyzer-counter">
+              {news.length} characters
             </span>
-          ) : (
-            'Analyze'
-          )}
-        </button>
-      </div>
-
-      {result && (
-        <div className="mt-10 max-w-3xl w-full bg-gray-800 rounded-2xl p-6 shadow-lg">
-          <h2 className="text-xl font-semibold mb-6 text-gray-200">Analysis Result</h2>
-
-          <div className="flex flex-col sm:flex-row gap-5 mb-6">
-            <div className="flex-1 bg-gray-900 rounded-xl p-5 flex flex-col items-center justify-center gap-2">
-              <p className="text-gray-400 text-xs uppercase tracking-widest">Prediction</p>
-              <span
-                className={`text-3xl font-extrabold ${
-                  result.prediction === 'Real' ? 'text-green-400' : 'text-red-400'
-                }`}
-              >
-                {result.prediction}
-              </span>
-            </div>
-
-            <div className="flex-1 bg-gray-900 rounded-xl p-5 flex flex-col items-center justify-center gap-2">
-              <p className="text-gray-400 text-xs uppercase tracking-widest">Confidence</p>
-              <span className="text-3xl font-extrabold text-white">{result.confidenceScore}%</span>
-              <div className="w-full bg-gray-700 rounded-full h-2.5 mt-1">
-                <div
-                  className={`h-2.5 rounded-full transition-all duration-700 ${
-                    result.prediction === 'Real' ? 'bg-green-500' : 'bg-red-500'
-                  }`}
-                  style={{ width: `${result.confidenceScore}%` }}
-                />
-              </div>
-            </div>
           </div>
 
-          {result.explanation && result.explanation.length > 0 && (
-            <div>
-              <p className="text-gray-400 text-sm mb-3">Key features influencing this result:</p>
-              <div className="flex flex-wrap gap-2">
-                {result.explanation.map((word, idx) => (
-                  <span
-                    key={idx}
-                    className="bg-indigo-900/40 border border-indigo-700 text-indigo-300 text-xs px-3 py-1 rounded-md"
-                  >
-                    {word}
-                  </span>
-                ))}
+          <textarea
+            rows="9"
+            placeholder="Paste your news headline or article here..."
+            value={news}
+            onChange={(e) => setNews(e.target.value)}
+            required
+          />
+
+          <div className="analyzer-actions">
+            <button
+              type="button"
+              className="analyzer-clear-btn"
+              onClick={clearNews}
+              disabled={loading || !news}
+            >
+              Clear Text
+            </button>
+
+            <button
+              type="submit"
+              className="analyzer-submit-btn"
+              disabled={loading || !news.trim()}
+            >
+              {loading ? (
+                <>
+                  <span className="analyzer-spinner"></span>
+                  Analyzing...
+                </>
+              ) : (
+                "✦ Analyze News"
+              )}
+            </button>
+          </div>
+
+          {message && (
+            <p
+              className={
+                "analyzer-message " +
+                (result ? "success" : "error")
+              }
+              role="status"
+            >
+              {message}
+            </p>
+          )}
+
+          {result && (
+            <div className="analysis-result">
+              <div className="analysis-result-header">
+                <h3>Analysis Result</h3>
+
+                <span
+                  className={`analysis-prediction ${predictionClass}`}
+                >
+                  {prediction}
+                </span>
               </div>
+
+              <p className="analysis-disclaimer">
+                AI predictions are estimates, not definitive
+                fact-checking conclusions.
+              </p>
+
+              {result.confidenceScore != null && (
+                <div className="analysis-confidence">
+                  <div className="analysis-confidence-label">
+                    <span>Confidence Score</span>
+                    <strong>
+                      {result.confidenceScore}%
+                    </strong>
+                  </div>
+
+                  <progress
+                    value={Math.max(
+                      0,
+                      Math.min(
+                        100,
+                        Number(result.confidenceScore) || 0
+                      )
+                    )}
+                    max="100"
+                  />
+                </div>
+              )}
+
+              {Array.isArray(result.explanation) &&
+                result.explanation.length > 0 && (
+                  <div className="analysis-explanation">
+                    <h4>Key Indicators</h4>
+
+                    <div className="history-explanation">
+                      {result.explanation.map((word, index) => (
+                        <span key={index}>{word}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
             </div>
           )}
-        </div>
-      )}
-    </div>
+        </form>
+
+        <p className="analyzer-bottom-note">
+          NewsVerify AI helps identify potentially
+          misleading content. Always verify important
+          information with trusted sources.
+        </p>
+
+      </div>
+    </main>
   );
 }
+
+export default NewsAnalyzer;
