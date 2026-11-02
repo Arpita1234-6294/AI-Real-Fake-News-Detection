@@ -1,9 +1,9 @@
-const mongoose = require('mongoose');
+const mongoose = require("mongoose");
 
 const historySchema = new mongoose.Schema({
   userId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
+    ref: "User",
     required: true,
   },
   newsText: {
@@ -19,8 +19,8 @@ const historySchema = new mongoose.Schema({
     required: true,
   },
   explanation: {
-    type: [String],
-    default: [],
+    type: mongoose.Schema.Types.Mixed,
+    default: {},
   },
   createdAt: {
     type: Date,
@@ -28,6 +28,6 @@ const historySchema = new mongoose.Schema({
   },
 });
 
-const History = mongoose.model('History', historySchema);
+const History = mongoose.model("History", historySchema);
 
 module.exports = History;

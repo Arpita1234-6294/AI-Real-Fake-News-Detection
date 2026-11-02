@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import axios from "axios";
 
@@ -40,7 +39,6 @@ function NewsAnalyzer() {
 
       setResult(response.data);
       setMessage("News analyzed successfully!");
-
     } catch (error) {
       setMessage(
         error.response?.data?.message ||
@@ -59,6 +57,12 @@ function NewsAnalyzer() {
 
   const prediction = String(result?.prediction || "");
   const predictionClass = prediction.toLowerCase();
+
+  // SHAP explanation data
+  const explanation = result?.explanation || {};
+
+  const fakeWords = explanation.fakeSupportingWords || [];
+  const realWords = explanation.realSupportingWords || [];
 
   return (
     <main className="analyzer-container">
@@ -142,6 +146,7 @@ function NewsAnalyzer() {
 
           {result && (
             <div className="analysis-result">
+
               <div className="analysis-result-header">
                 <h3>Analysis Result</h3>
 
@@ -161,6 +166,7 @@ function NewsAnalyzer() {
                 <div className="analysis-confidence">
                   <div className="analysis-confidence-label">
                     <span>Confidence Score</span>
+
                     <strong>
                       {result.confidenceScore}%
                     </strong>
@@ -179,18 +185,54 @@ function NewsAnalyzer() {
                 </div>
               )}
 
-              {Array.isArray(result.explanation) &&
-                result.explanation.length > 0 && (
-                  <div className="analysis-explanation">
-                    <h4>Key Indicators</h4>
+              {/* SHAP Explanation */}
+              {(fakeWords.length > 0 || realWords.length > 0) && (
+                <div className="analysis-explanation">
 
-                    <div className="history-explanation">
-                      {result.explanation.map((word, index) => (
-                        <span key={index}>{word}</span>
-                      ))}
-                    </div>
+                  <h4>SHAP-Based Explanation</h4>
+
+                  <p className="analysis-disclaimer">
+                    These words show which direction influenced
+                    the model's prediction.
+                  </p>
+
+                  {/* Fake Supporting Words */}
+                  <div className="shap-section fake-support">
+                    <h4>🔴 Fake Supporting Words</h4>
+
+                    {fakeWords.length > 0 ? (
+                      <div className="history-explanation">
+                        {fakeWords.map((item, index) => (
+                          <span key={index}>
+                            {item.word} ({item.contribution})
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p>No words supporting FAKE prediction.</p>
+                    )}
                   </div>
-                )}
+
+                  {/* Real Supporting Words */}
+                  <div className="shap-section real-support">
+                    <h4>🟢 Real Supporting Words</h4>
+
+                    {realWords.length > 0 ? (
+                      <div className="history-explanation">
+                        {realWords.map((item, index) => (
+                          <span key={index}>
+                            {item.word} ({item.contribution})
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p>No words supporting REAL prediction.</p>
+                    )}
+                  </div>
+
+                </div>
+              )}
+
             </div>
           )}
         </form>
