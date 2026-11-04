@@ -2,7 +2,6 @@ const mongoose = require('mongoose');
 
 /**
  * Embedded schema representing individual word/token attribution score
- * (e.g. derived from SHAP, LIME, or attention weights)
  */
 const influentialTokenSchema = new mongoose.Schema(
   {
@@ -58,13 +57,13 @@ const analysisSchema = new mongoose.Schema(
       type: String,
       required: [true, 'News text content is required for verification.'],
       trim: true,
-      minlength: [20, 'News text must contain at least 20 characters for a valid analysis.'],
+      minlength: [5, 'News text must contain at least 5 characters for analysis.'],
     },
     prediction: {
       type: String,
       required: [true, 'Prediction is required.'],
       enum: {
-        values: ['Likely Real', 'Likely Fake'],
+        values: ['Likely Real', 'Likely Fake', 'Real', 'Fake'],
         message: '{VALUE} is not a valid prediction result.',
       },
     },

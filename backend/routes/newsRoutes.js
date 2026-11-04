@@ -18,6 +18,7 @@ router.use(protect);
 router.post('/analyze', analyzeNews);
 router.get('/history', getAnalysisHistory);
 router.get('/stats', getDashboardStats);
+router.get('/dashboard', getDashboardStats);
 router.delete('/:id', deleteAnalysis);
 
 module.exports = router;

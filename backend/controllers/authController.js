@@ -11,7 +11,8 @@ const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
  */
 const registerUser = async (req, res, next) => {
   try {
-    const { name, email, password, role } = req.body;
+    const { email, password, role } = req.body;
+    const name = req.body.name || req.body.username;
 
     // Validate presence of required fields
     if (!name || !email || !password) {
@@ -57,14 +58,22 @@ const registerUser = async (req, res, next) => {
 
     const token = generateToken(user._id);
 
+    const userPayload = {
+      _id: user._id,
+      id: user._id,
+      name: user.name,
+      username: user.name,
+      email: user.email,
+      role: user.role,
+    };
+
     return res.status(201).json({
       success: true,
       message: 'Account registered successfully.',
+      token,
+      user: userPayload,
       data: {
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
+        ...userPayload,
         token,
       },
     });
@@ -111,14 +120,22 @@ const loginUser = async (req, res, next) => {
 
     const token = generateToken(user._id);
 
+    const userPayload = {
+      _id: user._id,
+      id: user._id,
+      name: user.name,
+      username: user.name,
+      email: user.email,
+      role: user.role,
+    };
+
     return res.status(200).json({
       success: true,
       message: 'Authentication successful.',
+      token,
+      user: userPayload,
       data: {
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
+        ...userPayload,
         token,
       },
     });
@@ -146,7 +163,9 @@ const getUserProfile = async (req, res, next) => {
       success: true,
       data: {
         _id: user._id,
+        id: user._id,
         name: user.name,
+        username: user.name,
         email: user.email,
         role: user.role,
         createdAt: user.createdAt,

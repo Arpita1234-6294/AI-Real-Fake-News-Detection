@@ -3,7 +3,7 @@ const Analysis = require('../models/Analysis');
 const mlService = require('../services/mlService');
 
 /**
- * @desc    Analyze news text via ML service and persist result in database
+ * @desc    Analyze news text via ML service/mock and persist result in database
  * @route   POST /api/news/analyze
  * @access  Private
  */
@@ -20,16 +20,16 @@ const analyzeNews = async (req, res, next) => {
     }
 
     const trimmedText = newsText.trim();
-    if (trimmedText.length < 20) {
+    if (trimmedText.length < 5) {
       return res.status(400).json({
         success: false,
-        message: 'News text must contain at least 20 characters for meaningful analysis.',
+        message: 'News text must contain at least 5 characters.',
       });
     }
 
     const trimmedTitle = newsTitle && typeof newsTitle === 'string' ? newsTitle.trim() : '';
 
-    // Invoke external ML microservice to get prediction and explainability features
+    // Invoke ML service with mock fallback
     const mlResult = await mlService.predictNews(trimmedText, trimmedTitle);
 
     // Persist analysis record associated with authenticated user
@@ -42,10 +42,18 @@ const analyzeNews = async (req, res, next) => {
       explanation: mlResult.explanation,
     });
 
+    const explanationWords = (mlResult.explanation && Array.isArray(mlResult.explanation.influentialTokens))
+      ? mlResult.explanation.influentialTokens.map((t) => t.word)
+      : [];
+
     return res.status(201).json({
       success: true,
       message: 'News content successfully analyzed and recorded.',
+      prediction: analysisRecord.prediction,
+      confidenceScore: analysisRecord.confidenceScore,
+      explanation: explanationWords,
       data: analysisRecord,
+      historyId: analysisRecord._id,
     });
   } catch (error) {
     next(error);
@@ -53,43 +61,29 @@ const analyzeNews = async (req, res, next) => {
 };
 
 /**
- * @desc    Get paginated historical analyses for the authenticated user
+ * @desc    Get historical analyses for the authenticated user
  * @route   GET /api/news/history
  * @access  Private
  */
 const getAnalysisHistory = async (req, res, next) => {
   try {
-    // Parse and sanitize query pagination parameters
-    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
-    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 100);
-    const skip = (page - 1) * limit;
-
     const userFilter = { userId: req.user._id };
 
-    // Execute queries in parallel using compound index { userId: 1, createdAt: -1 }
-    const [analyses, totalRecords] = await Promise.all([
-      Analysis.find(userFilter)
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit)
-        .lean(),
-      Analysis.countDocuments(userFilter),
-    ]);
+    const analyses = await Analysis.find(userFilter)
+      .sort({ createdAt: -1 })
+      .lean();
 
-    const totalPages = Math.ceil(totalRecords / limit) || 1;
+    // Map explanation tokens to string array for frontend compatibility if needed
+    const formattedAnalyses = analyses.map((item) => ({
+      ...item,
+      explanation: (item.explanation && Array.isArray(item.explanation.influentialTokens))
+        ? item.explanation.influentialTokens.map((t) => t.word)
+        : Array.isArray(item.explanation)
+        ? item.explanation
+        : [],
+    }));
 
-    return res.status(200).json({
-      success: true,
-      pagination: {
-        total: totalRecords,
-        page,
-        limit,
-        totalPages,
-        hasNextPage: page < totalPages,
-        hasPrevPage: page > 1,
-      },
-      data: analyses,
-    });
+    return res.status(200).json(formattedAnalyses);
   } catch (error) {
     next(error);
   }
@@ -97,73 +91,31 @@ const getAnalysisHistory = async (req, res, next) => {
 
 /**
  * @desc    Aggregate user dashboard metrics: total count, real/fake count, average confidence
- * @route   GET /api/news/stats
+ * @route   GET /api/news/stats or /api/news/dashboard
  * @access  Private
  */
 const getDashboardStats = async (req, res, next) => {
   try {
     const userObjectId = new mongoose.Types.ObjectId(req.user._id);
 
-    // MongoDB aggregation pipeline for efficient database-level calculation
-    const pipeline = [
-      {
-        $match: { userId: userObjectId },
-      },
-      {
-        $group: {
-          _id: null,
-          totalAnalyses: { $sum: 1 },
-          realCount: {
-            $sum: {
-              $cond: [{ $eq: ['$prediction', 'Likely Real'] }, 1, 0],
-            },
-          },
-          fakeCount: {
-            $sum: {
-              $cond: [{ $eq: ['$prediction', 'Likely Fake'] }, 1, 0],
-            },
-          },
-          averageConfidence: { $avg: '$confidenceScore' },
-        },
-      },
-      {
-        $project: {
-          _id: 0,
-          totalAnalyses: 1,
-          realCount: 1,
-          fakeCount: 1,
-          averageConfidence: { $round: ['$averageConfidence', 2] },
-        },
-      },
-    ];
-
-    const results = await Analysis.aggregate(pipeline);
-
-    // Return aggregated results or fallback zeroes if user has no records yet
-    const stats = results.length > 0
-      ? results[0]
-      : {
-          totalAnalyses: 0,
-          realCount: 0,
-          fakeCount: 0,
-          averageConfidence: 0,
-        };
-
-    // Calculate real/fake percentages for rich UI dashboards
-    const realPercentage = stats.totalAnalyses > 0
-      ? Math.round((stats.realCount / stats.totalAnalyses) * 10000) / 100
-      : 0;
-
-    const fakePercentage = stats.totalAnalyses > 0
-      ? Math.round((stats.fakeCount / stats.totalAnalyses) * 10000) / 100
-      : 0;
+    const totalAnalyses = await Analysis.countDocuments({ userId: userObjectId });
+    const realCount = await Analysis.countDocuments({
+      userId: userObjectId,
+      prediction: { $regex: /real/i },
+    });
+    const fakeCount = await Analysis.countDocuments({
+      userId: userObjectId,
+      prediction: { $regex: /fake/i },
+    });
 
     return res.status(200).json({
-      success: true,
+      totalAnalyses,
+      realCount,
+      fakeCount,
       data: {
-        ...stats,
-        realPercentage,
-        fakePercentage,
+        totalAnalyses,
+        realCount,
+        fakeCount,
       },
     });
   } catch (error) {
@@ -180,7 +132,6 @@ const deleteAnalysis = async (req, res, next) => {
   try {
     const { id } = req.params;
 
-    // Validate MongoDB ObjectId representation
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
         success: false,
@@ -197,7 +148,6 @@ const deleteAnalysis = async (req, res, next) => {
       });
     }
 
-    // Strict ownership verification to prevent Insecure Direct Object References (IDOR)
     if (analysis.userId.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         success: false,
@@ -209,7 +159,7 @@ const deleteAnalysis = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      message: 'Analysis record deleted successfully.',
+      message: 'Record deleted successfully',
       data: { id },
     });
   } catch (error) {

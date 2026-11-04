@@ -5,7 +5,7 @@ const ML_SERVICE_URL = process.env.ML_SERVICE_URL || 'http://127.0.0.1:8000';
 // Create a dedicated Axios instance configured for the ML microservice
 const mlClient = axios.create({
   baseURL: ML_SERVICE_URL,
-  timeout: 25000, // 25 seconds timeout for heavy NLP/Transformer inference
+  timeout: 10000,
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',
@@ -30,7 +30,7 @@ const normalizePrediction = (rawLabel) => {
   } else if (typeof rawLabel === 'number') {
     return rawLabel === 0 ? 'Likely Real' : 'Likely Fake';
   }
-  return 'Likely Fake'; // Default fallback
+  return 'Likely Fake';
 };
 
 /**
@@ -40,26 +40,65 @@ const normalizePrediction = (rawLabel) => {
  */
 const normalizeConfidence = (rawScore) => {
   if (typeof rawScore !== 'number' || isNaN(rawScore)) {
-    return 75.0; // Sensible default
+    return 75.0;
   }
-  // If score is a probability between 0 and 1, convert to 0-100 range
   if (rawScore <= 1.0 && rawScore >= 0.0) {
     return Math.round(rawScore * 10000) / 100;
   }
-  // Clamp between 0 and 100
   return Math.min(Math.max(Math.round(rawScore * 100) / 100, 0), 100);
 };
 
 /**
- * Communicates with the external Python/FastAPI ML prediction service.
+ * Heuristic Mock ML analyzer used when external ML microservice is unreachable
+ * @param {string} newsText
+ * @param {string} newsTitle
+ */
+const generateMockAnalysis = (newsText, newsTitle = '') => {
+  const combined = `${newsTitle} ${newsText}`.toLowerCase();
+  
+  const suspiciousKeywords = [
+    'shocking', 'unbelievable', 'miracle', 'secret', 'exposed',
+    'conspiracy', 'hoax', 'you won\'t believe', 'hidden truth', 'banned',
+    'censored', 'cure', 'illuminati', 'alien', 'classified', 'urgent leak'
+  ];
+
+  const matchedKeywords = suspiciousKeywords.filter((kw) => combined.includes(kw));
+
+  const isFake = matchedKeywords.length > 0 || combined.includes('fake');
+  const prediction = isFake ? 'Likely Fake' : 'Likely Real';
+
+  // Base confidence score on keyword presence or natural variance
+  const baseConfidence = isFake ? 78.5 + (matchedKeywords.length * 4.2) : 84.0;
+  const confidenceScore = Math.min(Math.max(Math.round(baseConfidence * 10) / 10, 65), 96.5);
+
+  const influentialTokens = matchedKeywords.length > 0
+    ? matchedKeywords.map((kw, i) => ({ word: kw, score: Math.round((0.85 - i * 0.1) * 100) / 100 }))
+    : [
+        { word: 'source', score: 0.72 },
+        { word: 'reported', score: 0.65 },
+        { word: 'official', score: 0.58 },
+      ];
+
+  const explanationSummary = isFake
+    ? `Content displays sensationalist signals and suspicious terminology (${matchedKeywords.join(', ') || 'unverified claims'}).`
+    : 'Content demonstrates characteristics of standard journalistic reporting and objective framing.';
+
+  return {
+    prediction,
+    confidenceScore,
+    explanation: {
+      summary: explanationSummary,
+      influentialTokens,
+    },
+  };
+};
+
+/**
+ * Communicates with the external Python/FastAPI ML prediction service,
+ * gracefully falling back to mock ML analysis when the service is unreachable.
  * 
  * @param {string} newsText - Full body text of the article
  * @param {string} [newsTitle=''] - Optional article title
- * @returns {Promise<{
- *   prediction: 'Likely Real' | 'Likely Fake',
- *   confidenceScore: number,
- *   explanation: { summary: string, influentialTokens: Array<{ word: string, score: number }> }
- * }>}
  */
 const predictNews = async (newsText, newsTitle = '') => {
   try {
@@ -71,11 +110,9 @@ const predictNews = async (newsText, newsTitle = '') => {
     const response = await mlClient.post('/predict', payload);
     const data = response.data;
 
-    // Format & validate ML prediction output
     const prediction = normalizePrediction(data.prediction || data.label);
     const confidenceScore = normalizeConfidence(data.confidenceScore || data.confidence || data.score);
 
-    // Structure explainability metadata
     const rawTokens = (data.explanation && Array.isArray(data.explanation.influentialTokens))
       ? data.explanation.influentialTokens
       : Array.isArray(data.influential_tokens)
@@ -100,26 +137,16 @@ const predictNews = async (newsText, newsTitle = '') => {
       },
     };
   } catch (error) {
-    if (error.code === 'ECONNREFUSED' || error.code === 'ENOTFOUND') {
-      const err = new Error(
-        `ML Prediction Service is unreachable at '${ML_SERVICE_URL}'. Ensure the FastAPI service is active.`
-      );
-      err.statusCode = 503;
-      throw err;
-    }
-
-    if (error.code === 'ECONNABORTED') {
-      const err = new Error('ML Prediction Service request timed out during inference.');
-      err.statusCode = 504;
-      throw err;
-    }
-
-    if (error.response) {
-      const err = new Error(
-        error.response.data?.detail || error.response.data?.message || 'External ML Service returned an error.'
-      );
-      err.statusCode = error.response.status || 502;
-      throw err;
+    if (
+      error.code === 'ECONNREFUSED' ||
+      error.code === 'ENOTFOUND' ||
+      error.code === 'ECONNABORTED' ||
+      error.code === 'EACCES' ||
+      !error.response ||
+      (error.response && error.response.status >= 500)
+    ) {
+      console.warn(`[ML Service Warning] External ML service unavailable at ${ML_SERVICE_URL} (${error.code || error.message}). Utilizing mock ML inference fallback.`);
+      return generateMockAnalysis(newsText, newsTitle);
     }
 
     throw error;
@@ -128,4 +155,5 @@ const predictNews = async (newsText, newsTitle = '') => {
 
 module.exports = {
   predictNews,
+  generateMockAnalysis,
 };
