@@ -1,18 +1,34 @@
 @import "tailwindcss";
- 
+
 * {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
 }
 
+html {
+  overflow-y: auto;
+  scroll-behavior: smooth;
+  background-color: #0b1120;
+}
+
 body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background-color: #0b1120;
   font-family: Arial, sans-serif;
   min-width: 320px;
-  background: #ffffff;
 }
 
 #root {
   width: 100%;
   min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow-y: visible;
+  background-color: #0b1120;
 }

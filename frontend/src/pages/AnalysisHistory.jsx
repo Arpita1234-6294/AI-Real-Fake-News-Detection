@@ -95,7 +95,7 @@ export default function AnalysisHistory() {
   };
 
   return (
-    <main className="history-container">
+    <main className="history-container min-h-screen w-full flex flex-col">
       <div className="history-wrapper">
 
         {/* PAGE HEADER */}
@@ -162,7 +162,7 @@ export default function AnalysisHistory() {
                 </div>
 
                 <div>
-                  <p>Predicted Real</p>
+                  <p>Likely Real</p>
                   <h2>{realCount}</h2>
                 </div>
               </div>
@@ -173,7 +173,7 @@ export default function AnalysisHistory() {
                 </div>
 
                 <div>
-                  <p>Predicted Fake</p>
+                  <p>Likely Fake</p>
                   <h2>{fakeCount}</h2>
                 </div>
               </div>
@@ -249,12 +249,8 @@ export default function AnalysisHistory() {
                   const prediction =
                     item.prediction || "Unknown";
 
-                  const predictionType =
-                    prediction.toLowerCase().includes("real")
-                      ? "real"
-                      : prediction.toLowerCase().includes("fake")
-                      ? "fake"
-                      : "unknown";
+                  const isReal = prediction.toLowerCase().includes("real");
+                  const predictionType = isReal ? "real" : "fake";
 
                   const confidence = Number(
                     item.confidenceScore
@@ -287,16 +283,15 @@ export default function AnalysisHistory() {
                           </div>
                         </div>
 
-                        <span
-                          className={`history-badge ${predictionType}`}
-                        >
-                          {predictionType === "real"
-                            ? "✓ "
-                            : predictionType === "fake"
-                            ? "! "
-                            : ""}
-                          {prediction}
-                        </span>
+                        {isReal ? (
+                          <span className="badge badge-real px-3.5 py-1.5 rounded-lg text-sm md:text-base font-bold bg-emerald-50 text-emerald-700 border border-emerald-300 flex items-center gap-2 shadow-xs">
+                            <span className="font-extrabold text-base leading-none">✓</span> Likely Real
+                          </span>
+                        ) : (
+                          <span className="badge badge-fake px-3.5 py-1.5 rounded-lg text-sm md:text-base font-bold bg-red-50 text-red-600 border border-red-300 flex items-center gap-2 shadow-xs">
+                            <span className="font-extrabold text-base leading-none">!</span> Likely Fake
+                          </span>
+                        )}
                       </div>
 
                       <div className="history-news-box">

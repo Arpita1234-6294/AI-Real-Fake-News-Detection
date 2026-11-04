@@ -14,16 +14,29 @@
   box-sizing: border-box;
 }
 
-html,
-body,
-#root {
-  margin: 0;
-  min-height: 100%;
-  width: 100%;
+html {
+  overflow-y: auto;
+  scroll-behavior: smooth;
+  background-color: #0b1120;
 }
 
 body {
-  background: #f5f7ff;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background-color: #0b1120;
+}
+
+#root {
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow-y: visible;
+  background-color: #0b1120;
 }
 
 button,
@@ -41,10 +54,46 @@ a {
 }
 
 /* =========================================
+   STANDARD STATUS BADGES
+========================================= */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  letter-spacing: 0.1px;
+}
+
+.badge-fake {
+  background-color: #fef2f2;
+  color: #dc2626;
+  border: 1.5px solid #fca5a5;
+  box-shadow: 0 1px 2px rgba(220, 38, 38, 0.08);
+}
+
+.badge-real {
+  background-color: #ecfdf5;
+  color: #047857;
+  border: 1.5px solid #6ee7b7;
+  box-shadow: 0 1px 2px rgba(4, 120, 87, 0.08);
+}
+
+/* =========================================
    NAVBAR
 ========================================= */
 
 .navbar {
+  position: sticky;
+  top: 0;
+  left: 0;
+  width: 100%;
+  z-index: 50;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -59,11 +108,35 @@ a {
   box-shadow: 0 4px 18px rgba(17, 27, 66, 0.15);
 }
 
+.navbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: white;
+  transition: opacity 0.2s;
+}
+
+.navbar-brand:hover {
+  opacity: 0.95;
+}
+
+.navbar-brand img,
+.navbar-brand svg {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.navbar-brand h2,
 .navbar h2 {
   margin: 0;
   font-size: 23px;
   font-weight: 750;
   color: white;
+  line-height: 1;
 }
 
 .nav-links {
@@ -610,6 +683,76 @@ a {
   margin: 0 0 14px;
 }
 
+.shap-section {
+  border-radius: 12px;
+  padding: 16px;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.shap-section.fake-support {
+  background: rgba(254, 242, 242, 0.5);
+  border: 1px solid #fecaca;
+}
+
+.shap-section.real-support {
+  background: rgba(236, 253, 245, 0.5);
+  border: 1px solid #a7f3d0;
+}
+
+.shap-section-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.shap-section h4 {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1e293b;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.shap-indicator-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.shap-indicator-dot.fake {
+  background-color: #ef4444;
+  box-shadow: 0 1px 3px rgba(239, 68, 68, 0.4);
+}
+
+.shap-indicator-dot.real {
+  background-color: #10b981;
+  box-shadow: 0 1px 3px rgba(16, 185, 129, 0.4);
+}
+
+.shap-chip {
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.shap-chip.fake {
+  background-color: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+}
+
+.shap-chip.real {
+  background-color: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #6ee7b7;
+}
+
 .analyzer-bottom-note {
   text-align: center;
   color: #64748b;
@@ -1033,7 +1176,7 @@ footer p {
 
 .home-page {
   width: 100%;
-  overflow: hidden;
+  overflow-x: clip;
   background: #f8faff;
 }
 
@@ -2523,22 +2666,26 @@ footer p {
 /* PREDICTION BADGES */
 
 .history-badge {
-  display: inline-block;
-  padding: 7px 12px;
-  border-radius: 30px;
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px;
+  border-radius: 8px;
+  font-size: 13px;
   font-weight: 750;
   white-space: nowrap;
 }
 
 .history-badge.real {
-  background: #dcfce7;
-  color: #15803d;
+  background: #ecfdf5;
+  color: #047857;
+  border: 1.5px solid #6ee7b7;
 }
 
 .history-badge.fake {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1.5px solid #fca5a5;
 }
 
 .history-badge.unknown {

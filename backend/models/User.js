@@ -43,21 +43,17 @@ const userSchema = new mongoose.Schema(
 );
 
 /**
- * Pre-save middleware hook to hash user password before persisting to database
+ * Pre-save middleware hook to hash user password before persisting to database.
+ * Uses standard async function without next callback to prevent Mongoose 8 double-execution.
  */
-userSchema.pre('save', async function (next) {
+userSchema.pre('save', async function () {
   // Only hash password if it has been modified or is newly created
   if (!this.isModified('password')) {
-    return next();
+    return;
   }
 
-  try {
-    const salt = await bcrypt.genSalt(10);
-    this.password = await bcrypt.hash(this.password, salt);
-    next();
-  } catch (error) {
-    next(error);
-  }
+  const salt = await bcrypt.genSalt(10);
+  this.password = await bcrypt.hash(this.password, salt);
 });
 
 /**
@@ -66,6 +62,9 @@ userSchema.pre('save', async function (next) {
  * @returns {Promise<boolean>}
  */
 userSchema.methods.matchPassword = async function (enteredPassword) {
+  if (!this.password || !enteredPassword) {
+    return false;
+  }
   return await bcrypt.compare(enteredPassword, this.password);
 };
 

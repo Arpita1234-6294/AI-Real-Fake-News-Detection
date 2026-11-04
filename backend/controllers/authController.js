@@ -14,8 +14,11 @@ const registerUser = async (req, res, next) => {
     const { email, password, role } = req.body;
     const name = req.body.name || req.body.username;
 
+    console.log(`[Auth Debug] Registration attempt received for email: "${email || ''}", name: "${name || ''}"`);
+
     // Validate presence of required fields
     if (!name || !email || !password) {
+      console.warn('[Auth Debug] Registration failed: Missing name, email, or password.');
       return res.status(400).json({
         success: false,
         message: 'Please provide name, email, and password.',
@@ -25,6 +28,7 @@ const registerUser = async (req, res, next) => {
     // Validate email format
     const normalizedEmail = email.trim().toLowerCase();
     if (!emailRegex.test(normalizedEmail)) {
+      console.warn(`[Auth Debug] Registration failed: Invalid email format "${normalizedEmail}".`);
       return res.status(400).json({
         success: false,
         message: 'Please provide a valid email address.',
@@ -33,6 +37,7 @@ const registerUser = async (req, res, next) => {
 
     // Validate password strength minimum
     if (password.length < 6) {
+      console.warn('[Auth Debug] Registration failed: Password shorter than 6 characters.');
       return res.status(400).json({
         success: false,
         message: 'Password must be at least 6 characters long.',
@@ -42,6 +47,7 @@ const registerUser = async (req, res, next) => {
     // Check if user already exists
     const userExists = await User.findOne({ email: normalizedEmail });
     if (userExists) {
+      console.warn(`[Auth Debug] Registration failed: Account with email "${normalizedEmail}" already exists.`);
       return res.status(400).json({
         success: false,
         message: 'An account with this email already exists.',
@@ -67,6 +73,8 @@ const registerUser = async (req, res, next) => {
       role: user.role,
     };
 
+    console.log(`[Auth Debug] User registered successfully with ID: ${user._id}`);
+
     return res.status(201).json({
       success: true,
       message: 'Account registered successfully.',
@@ -78,6 +86,7 @@ const registerUser = async (req, res, next) => {
       },
     });
   } catch (error) {
+    console.error('[Auth Debug Error] Unexpected error during registerUser execution:', error);
     next(error);
   }
 };
@@ -89,29 +98,51 @@ const registerUser = async (req, res, next) => {
  */
 const loginUser = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const identifier = req.body.email || req.body.username || req.body.identifier;
+    const password = req.body.password;
 
-    if (!email || !password) {
+    console.log(`[Auth Debug] Login attempt received for identifier: "${identifier || ''}"`);
+
+    if (!identifier || !password) {
+      console.warn('[Auth Debug] Login failed: Missing identifier or password in request body.');
       return res.status(400).json({
         success: false,
-        message: 'Please provide both email and password.',
+        message: 'Please provide both email/username and password.',
       });
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
+    const trimmedIdentifier = identifier.trim();
+    const normalizedEmail = trimmedIdentifier.toLowerCase();
 
-    // Query user and explicitly select password field for validation
-    const user = await User.findOne({ email: normalizedEmail }).select('+password');
+    // Query user by email OR name/username, explicitly selecting password field
+    const user = await User.findOne({
+      $or: [
+        { email: normalizedEmail },
+        { name: { $regex: new RegExp(`^${trimmedIdentifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') } },
+      ],
+    }).select('+password');
 
     if (!user) {
+      console.warn(
+        `[Auth Debug] User lookup result: Not Found for identifier "${trimmedIdentifier}" in collection "users".`
+      );
       return res.status(401).json({
         success: false,
         message: 'Invalid email or password credentials.',
       });
     }
 
+    console.log(
+      `[Auth Debug] User lookup result: Found user "${user.name}" (ID: ${user._id}, Email: ${user.email}).`
+    );
+
     const isMatch = await user.matchPassword(password);
+    console.log(
+      `[Auth Debug] Bcrypt comparison result for user "${user.email}": ${isMatch ? 'MATCHED' : 'FAILED'}`
+    );
+
     if (!isMatch) {
+      console.warn(`[Auth Debug] Authentication failed: Password mismatch for user "${user.email}".`);
       return res.status(401).json({
         success: false,
         message: 'Invalid email or password credentials.',
@@ -119,6 +150,7 @@ const loginUser = async (req, res, next) => {
     }
 
     const token = generateToken(user._id);
+    console.log(`[Auth Debug] Token successfully generated for user ID: ${user._id}`);
 
     const userPayload = {
       _id: user._id,
@@ -140,6 +172,7 @@ const loginUser = async (req, res, next) => {
       },
     });
   } catch (error) {
+    console.error('[Auth Debug Error] Unexpected error during loginUser execution:', error);
     next(error);
   }
 };

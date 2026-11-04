@@ -16,7 +16,16 @@ const connectDB = async () => {
       serverSelectionTimeoutMS: 5000, // Timeout after 5s instead of hanging indefinitely
     });
 
-    console.log(`[Database] MongoDB Connected: ${conn.connection.host}/${conn.connection.name}`);
+    const isConnected = mongoose.connection.readyState === 1;
+    console.log(
+      `[Database] MongoDB Connected: ${conn.connection.host}/${conn.connection.name} | readyState: ${mongoose.connection.readyState} (Connected: ${isConnected})`
+    );
+
+    if (!isConnected) {
+      console.warn(
+        `[Database Warning] Active connection check: readyState is ${mongoose.connection.readyState} (expected 1 for connected).`
+      );
+    }
 
     // Mongoose connection event hooks for runtime monitoring
     mongoose.connection.on('error', (err) => {
@@ -28,9 +37,10 @@ const connectDB = async () => {
     });
 
     mongoose.connection.on('reconnected', () => {
-      console.log('[Database] MongoDB reconnected successfully.');
+      console.log(`[Database] MongoDB reconnected successfully. Active readyState: ${mongoose.connection.readyState}`);
     });
 
+    return conn;
   } catch (error) {
     console.error(`[Database Fatal Error] Failed to connect to MongoDB: ${error.message}`);
     // Terminate process with failure status code

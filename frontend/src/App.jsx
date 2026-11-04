@@ -25,60 +25,64 @@ function PublicRoute({ children }) {
 function App() {
   return (
     <BrowserRouter>
-      <Navbar />
+      <div className="min-h-screen w-full flex flex-col">
+        <Navbar />
 
-      <Routes>
-        <Route
-          path="/"
-          element={
-            <PublicRoute>
-              <Home />
-            </PublicRoute>
-          }
-        />
+        <div className="flex-1 w-full">
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <PublicRoute>
+                  <Home />
+                </PublicRoute>
+              }
+            />
 
-        <Route
-          path="/register"
-          element={
-            <PublicRoute>
-              <Register />
-            </PublicRoute>
-          }
-        />
+            <Route
+              path="/register"
+              element={
+                <PublicRoute>
+                  <Register />
+                </PublicRoute>
+              }
+            />
 
-        <Route
-          path="/login"
-          element={
-            <PublicRoute>
-              <Login />
-            </PublicRoute>
-          }
-        />
+            <Route
+              path="/login"
+              element={
+                <PublicRoute>
+                  <Login />
+                </PublicRoute>
+              }
+            />
 
-        <Route
-          path="/analyzer"
-          element={
-            <ProtectedRoute>
-              <NewsAnalyzer />
-            </ProtectedRoute>
-          }
-        />
+            <Route
+              path="/analyzer"
+              element={
+                <ProtectedRoute>
+                  <NewsAnalyzer />
+                </ProtectedRoute>
+              }
+            />
 
-        <Route
-          path="/history"
-          element={
-            <ProtectedRoute>
-              <AnalysisHistory />
-            </ProtectedRoute>
-          }
-        />
+            <Route
+              path="/history"
+              element={
+                <ProtectedRoute>
+                  <AnalysisHistory />
+                </ProtectedRoute>
+              }
+            />
 
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </div>
 
-      <footer>
-        <p>© 2026 NewsVerify AI. All rights reserved.</p>
-      </footer>
+        <footer>
+          <p>© 2026 NewsVerify AI. All rights reserved.</p>
+        </footer>
+      </div>
     </BrowserRouter>
   );
 }

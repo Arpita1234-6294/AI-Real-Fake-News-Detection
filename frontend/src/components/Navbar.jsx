@@ -28,8 +28,17 @@ function Navbar() {
   };
 
   return (
-    <nav className="navbar">
-      <h2>NewsVerify AI</h2>
+    <nav className="navbar sticky top-0 left-0 w-full z-50">
+      <Link to="/" className="navbar-brand flex items-center gap-2.5 text-white no-underline">
+        <img
+          src="/favicon.svg"
+          alt="NewsVerify AI Logo"
+          className="w-8 h-8 rounded-lg shadow-sm shrink-0"
+          width="32"
+          height="32"
+        />
+        <h2 className="text-xl font-bold tracking-tight text-white m-0">NewsVerify AI</h2>
+      </Link>
 
 <div className="nav-links">
   {isLoggedIn ? (

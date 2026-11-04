@@ -14,6 +14,19 @@ const influentialTokenSchema = new mongoose.Schema(
       type: Number,
       required: [true, 'Token importance score is required.'],
     },
+    contribution: {
+      type: Number,
+      default: 0,
+    },
+  },
+  { _id: false }
+);
+
+const wordContributionSchema = new mongoose.Schema(
+  {
+    word: { type: String, trim: true },
+    contribution: { type: Number, default: 0 },
+    score: { type: Number, default: 0 },
   },
   { _id: false }
 );
@@ -32,8 +45,16 @@ const explanationSchema = new mongoose.Schema(
       type: [influentialTokenSchema],
       default: [],
     },
+    fakeSupportingWords: {
+      type: [wordContributionSchema],
+      default: [],
+    },
+    realSupportingWords: {
+      type: [wordContributionSchema],
+      default: [],
+    },
   },
-  { _id: false }
+  { _id: false, strict: false }
 );
 
 /**
@@ -63,9 +84,44 @@ const analysisSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Prediction is required.'],
       enum: {
-        values: ['Likely Real', 'Likely Fake', 'Real', 'Fake'],
+        values: [
+          'Likely Real',
+          'Likely Fake',
+          'Real',
+          'Fake',
+          'Uncertain / Suspicious (Needs Manual Verification)',
+          'Uncertain / Suspicious',
+          'Uncertain',
+        ],
         message: '{VALUE} is not a valid prediction result.',
       },
+    },
+    verdict: {
+      type: String,
+      trim: true,
+      default: function () {
+        return this.prediction;
+      },
+    },
+    verificationSource: {
+      type: String,
+      trim: true,
+      default: 'AI Semantic Credibility Model',
+    },
+    sourcePublisher: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+    claimReviewUrl: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+    factCheckerSummary: {
+      type: String,
+      trim: true,
+      default: null,
     },
     confidenceScore: {
       type: Number,
@@ -73,9 +129,21 @@ const analysisSchema = new mongoose.Schema(
       min: [0, 'Confidence score must be at least 0.'],
       max: [100, 'Confidence score cannot exceed 100.'],
     },
+    rawLogits: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    probabilities: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
     explanation: {
       type: explanationSchema,
-      default: () => ({ summary: '', influentialTokens: [] }),
+      default: () => ({ summary: '', influentialTokens: [], fakeSupportingWords: [], realSupportingWords: [] }),
+    },
+    factCheck: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
     },
   },
   {

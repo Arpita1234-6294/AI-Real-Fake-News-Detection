@@ -29,7 +29,7 @@ const analyzeNews = async (req, res, next) => {
 
     const trimmedTitle = newsTitle && typeof newsTitle === 'string' ? newsTitle.trim() : '';
 
-    // Invoke ML service with mock fallback
+    // Invoke ML service with hybrid fact checking and model fallback
     const mlResult = await mlService.predictNews(trimmedText, trimmedTitle);
 
     // Persist analysis record associated with authenticated user
@@ -38,20 +38,30 @@ const analyzeNews = async (req, res, next) => {
       newsTitle: trimmedTitle,
       newsText: trimmedText,
       prediction: mlResult.prediction,
+      verdict: mlResult.verdict || mlResult.prediction,
       confidenceScore: mlResult.confidenceScore,
+      verificationSource: mlResult.verificationSource || 'AI Semantic Credibility Model',
+      sourcePublisher: mlResult.sourcePublisher || null,
+      claimReviewUrl: mlResult.claimReviewUrl || null,
+      factCheckerSummary: mlResult.factCheckerSummary || null,
+      rawLogits: mlResult.rawLogits,
+      probabilities: mlResult.probabilities,
       explanation: mlResult.explanation,
+      factCheck: mlResult.factCheck,
     });
-
-    const explanationWords = (mlResult.explanation && Array.isArray(mlResult.explanation.influentialTokens))
-      ? mlResult.explanation.influentialTokens.map((t) => t.word)
-      : [];
 
     return res.status(201).json({
       success: true,
       message: 'News content successfully analyzed and recorded.',
       prediction: analysisRecord.prediction,
+      verdict: analysisRecord.verdict || analysisRecord.prediction,
       confidenceScore: analysisRecord.confidenceScore,
-      explanation: explanationWords,
+      verificationSource: analysisRecord.verificationSource,
+      sourcePublisher: analysisRecord.sourcePublisher,
+      claimReviewUrl: analysisRecord.claimReviewUrl,
+      factCheckerSummary: analysisRecord.factCheckerSummary,
+      explanation: mlResult.explanation,
+      factCheck: mlResult.factCheck,
       data: analysisRecord,
       historyId: analysisRecord._id,
     });
@@ -73,15 +83,29 @@ const getAnalysisHistory = async (req, res, next) => {
       .sort({ createdAt: -1 })
       .lean();
 
-    // Map explanation tokens to string array for frontend compatibility if needed
-    const formattedAnalyses = analyses.map((item) => ({
-      ...item,
-      explanation: (item.explanation && Array.isArray(item.explanation.influentialTokens))
-        ? item.explanation.influentialTokens.map((t) => t.word)
-        : Array.isArray(item.explanation)
-        ? item.explanation
-        : [],
-    }));
+    // Map explanation tokens to string array for frontend compatibility while preserving details
+    const formattedAnalyses = analyses.map((item) => {
+      let keywords = [];
+      if (Array.isArray(item.explanation)) {
+        keywords = item.explanation;
+      } else if (item.explanation && typeof item.explanation === 'object') {
+        const tokens = item.explanation.influentialTokens || [];
+        const fakes = item.explanation.fakeSupportingWords || [];
+        const reals = item.explanation.realSupportingWords || [];
+        const combined = [
+          ...fakes.map((w) => (typeof w === 'string' ? w : w.word)),
+          ...reals.map((w) => (typeof w === 'string' ? w : w.word)),
+          ...tokens.map((w) => (typeof w === 'string' ? w : w.word)),
+        ];
+        keywords = [...new Set(combined.filter(Boolean))];
+      }
+
+      return {
+        ...item,
+        explanation: keywords,
+        explanationDetails: item.explanation,
+      };
+    });
 
     return res.status(200).json(formattedAnalyses);
   } catch (error) {
@@ -98,24 +122,65 @@ const getDashboardStats = async (req, res, next) => {
   try {
     const userObjectId = new mongoose.Types.ObjectId(req.user._id);
 
-    const totalAnalyses = await Analysis.countDocuments({ userId: userObjectId });
-    const realCount = await Analysis.countDocuments({
-      userId: userObjectId,
-      prediction: { $regex: /real/i },
-    });
-    const fakeCount = await Analysis.countDocuments({
-      userId: userObjectId,
-      prediction: { $regex: /fake/i },
-    });
+    const stats = await Analysis.aggregate([
+      { $match: { userId: userObjectId } },
+      {
+        $group: {
+          _id: null,
+          total: { $sum: 1 },
+          realCount: {
+            $sum: {
+              $cond: [
+                {
+                  $or: [
+                    { $eq: ['$prediction', 'Likely Real'] },
+                    { $eq: ['$prediction', 'Real'] },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+          fakeCount: {
+            $sum: {
+              $cond: [
+                {
+                  $or: [
+                    { $eq: ['$prediction', 'Likely Fake'] },
+                    { $eq: ['$prediction', 'Fake'] },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+          avgConfidence: { $avg: '$confidenceScore' },
+        },
+      },
+    ]);
+
+    const result = stats[0] || {
+      total: 0,
+      realCount: 0,
+      fakeCount: 0,
+      avgConfidence: 0,
+    };
 
     return res.status(200).json({
-      totalAnalyses,
-      realCount,
-      fakeCount,
+      success: true,
+      stats: {
+        total: result.total,
+        realCount: result.realCount,
+        fakeCount: result.fakeCount,
+        avgConfidence: Math.round((result.avgConfidence || 0) * 10) / 10,
+      },
       data: {
-        totalAnalyses,
-        realCount,
-        fakeCount,
+        total: result.total,
+        realCount: result.realCount,
+        fakeCount: result.fakeCount,
+        avgConfidence: Math.round((result.avgConfidence || 0) * 10) / 10,
       },
     });
   } catch (error) {
@@ -124,7 +189,7 @@ const getDashboardStats = async (req, res, next) => {
 };
 
 /**
- * @desc    Delete a specific analysis record strictly belonging to the authenticated user
+ * @desc    Delete a specific analysis record
  * @route   DELETE /api/news/:id
  * @access  Private
  */
@@ -135,7 +200,7 @@ const deleteAnalysis = async (req, res, next) => {
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid analysis ID format.',
+        message: 'Invalid analysis record ID format.',
       });
     }
 
@@ -151,16 +216,15 @@ const deleteAnalysis = async (req, res, next) => {
     if (analysis.userId.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         success: false,
-        message: 'Forbidden: You do not have permission to delete this analysis record.',
+        message: 'Forbidden: You do not have permission to delete this record.',
       });
     }
 
-    await analysis.deleteOne();
+    await Analysis.deleteOne({ _id: id });
 
     return res.status(200).json({
       success: true,
-      message: 'Record deleted successfully',
-      data: { id },
+      message: 'Analysis record deleted successfully.',
     });
   } catch (error) {
     next(error);
